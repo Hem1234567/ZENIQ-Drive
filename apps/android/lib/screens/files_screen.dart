@@ -899,7 +899,11 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
 
     ref.listen<ConnectionState>(connectionProvider, (previous, next) {
       if (!next.isConnected) {
-        if (mounted && _entries.isNotEmpty) {
+        ++_requestId;
+        _liveDebounce?.cancel();
+        _searchDebounce?.cancel();
+        if (mounted) {
+          _loadingMore = false;
           setState(() {
             _entries.clear();
             _selected.clear();

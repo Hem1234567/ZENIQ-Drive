@@ -5,6 +5,10 @@ import 'package:zeniq_shared_ui/shared_ui.dart';
 
 import '../core/connection_controller.dart';
 import '../core/models.dart';
+import '../core/app_services.dart';
+import '../core/download_manager.dart';
+import '../core/upload_manager.dart';
+import 'package:zeniq_network_core/network_core.dart';
 import '../core/providers.dart';
 import '../widgets/common.dart';
 import '../widgets/offline_list.dart';
@@ -33,7 +37,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Future<void> _load({bool silent = false}) async {
+    if (!mounted) return;
     final conn = ref.read(connectionProvider);
+    final id = ++_requestId;
     final client = conn.client;
     if (!conn.isConnected || client == null) {
       if (mounted) {
@@ -45,7 +51,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       }
       return;
     }
-    final id = ++_requestId;
+
     if (!silent && mounted) {
       setState(() {
         _loading = true;
@@ -54,6 +60,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
     try {
       final folder = await client.folderInfo();
+      if (!mounted || id != _requestId) return;
       final recent = await client.recent(limit: 8);
       if (!mounted || id != _requestId) return;
       setState(() {
@@ -62,11 +69,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         _loading = false;
         _error = null;
       });
-    } on ZeniqException catch (e) {
+    } catch (e) {
       if (!mounted || id != _requestId) return;
       setState(() {
         _loading = false;
-        _error = e.message;
+        _error = e is ZeniqException
+            ? e.message
+            : 'Could not refresh Home. Please retry.';
       });
     }
   }
@@ -81,18 +90,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       if (current.isConnected) _load(silent: true);
     });
     ref.listen<ConnectionState>(connectionProvider, (previous, next) {
-      if (next.isConnected && (previous == null || !previous.isConnected)) {
-        _load(silent: true);
-      }
-      if (!next.isConnected && mounted) {
-        setState(() {
-          _folder = null;
-          _recent = const [];
-        });
-      }
-      if (next.isConnected &&
+      if (!next.isConnected ||
+          previous?.client != next.client ||
+          previous?.isConnected != true ||
           previous?.info?.sharedFolderName != next.info?.sharedFolderName) {
-        _load(silent: true);
+        _folder = null;
+        _recent = const [];
+        _error = null;
+        _load();
       }
     });
 
@@ -102,7 +107,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           children: [
             const ZeniqLogo(size: 28),
             const SizedBox(width: 10),
-            const Text(ZeniqProtocol.appName),
+            const Flexible(
+              child: Text(
+                ZeniqProtocol.appName,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
             const SizedBox(width: 8),
             if (conn.isConnected)
               StatusPill(
@@ -141,7 +151,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     BuildContext context,
     WidgetRef ref,
     ConnectionState conn,
-    dynamic services,
+    AppServices services,
   ) {
     final computer = conn.computer;
     final connecting = conn.phase == ConnectionPhase.connecting;
@@ -185,6 +195,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return RefreshIndicator(
       onRefresh: () async => ref.read(connectionProvider.notifier).reconnect(),
       child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
         children: [
           ZeniqErrorState(
@@ -253,7 +264,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget _buildConnected(
     BuildContext context,
     ConnectionState conn,
-    dynamic services,
+    AppServices services,
   ) {
     final scheme = Theme.of(context).colorScheme;
     final computer = conn.computer!;
@@ -272,6 +283,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return RefreshIndicator(
       onRefresh: () => _load(),
       child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(isWide ? 28 : 16, 8, isWide ? 28 : 16, 36),
         children: [
           if (_error != null)
@@ -287,7 +299,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           _HeaderCard(conn: conn, folder: folder),
           const SizedBox(height: 12),
-          _SearchBar(onTap: () => ref.read(navProvider.notifier).openFiles()),
+          _SearchBar(
+            onTap: () => ref.read(navProvider.notifier).openFiles(search: ''),
+          ),
           const SizedBox(height: 14),
           _StatsGrid(folder: folder, downloads: downloads, uploads: uploads),
           if (MediaQuery.sizeOf(context).width >= 900)
@@ -345,6 +359,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           const SizedBox(height: 8),
           if (_loading && folder == null)
             const ZeniqSkeletonList(rows: 4)
+          else if (_error != null && _recent.isEmpty)
+            const SizedBox.shrink()
           else if (_recent.isEmpty)
             const ZeniqEmptyState(
               compact: true,
@@ -497,11 +513,6 @@ class _HeaderCard extends ConsumerWidget {
                   ],
                 ),
               ),
-              StatusPill(
-                label: live ? 'Connected' : 'Reconnecting',
-                color: live ? ZeniqColors.online : ZeniqColors.warning,
-                dense: true,
-              ),
               PopupMenuButton<String>(
                 tooltip: 'Connection options',
                 icon: const Icon(Icons.more_vert_rounded),
@@ -635,18 +646,16 @@ class _StatsGrid extends StatelessWidget {
   });
 
   final FolderInfo? folder;
-  final dynamic downloads;
-  final dynamic uploads;
+  final DownloadManager downloads;
+  final UploadManager uploads;
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: Listenable.merge([downloads, uploads]),
       builder: (context, _) {
-        final active =
-            (downloads.activeCount as int) + (uploads.activeCount as int);
-        final speed =
-            (downloads.totalSpeed as double) + (uploads.totalSpeed as double);
+        final active = downloads.activeCount + uploads.activeCount;
+        final speed = downloads.totalSpeed + uploads.totalSpeed;
         final items = <_StatItem>[
           _StatItem(
             icon: Icons.insert_drive_file_outlined,
@@ -679,7 +688,7 @@ class _StatsGrid extends StatelessWidget {
             crossAxisCount: columns,
             mainAxisSpacing: 10,
             crossAxisSpacing: 10,
-            childAspectRatio: width >= 760 ? 1.85 : 1.55,
+            mainAxisExtent: 54 + MediaQuery.textScalerOf(context).scale(48),
           ),
           itemBuilder: (context, i) {
             final item = items[i];
@@ -744,10 +753,10 @@ class _RecentRow extends StatelessWidget {
   });
 
   final FileEntry entry;
-  final dynamic client;
+  final ZeniqClient client;
   final TrustedComputer computer;
   final bool canDownload;
-  final dynamic downloads;
+  final DownloadManager downloads;
 
   @override
   Widget build(BuildContext context) {
@@ -832,7 +841,7 @@ class _DownloadRow extends StatelessWidget {
   });
 
   final DownloadTask task;
-  final dynamic client;
+  final ZeniqClient client;
   final TrustedComputer computer;
 
   @override

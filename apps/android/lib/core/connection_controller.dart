@@ -50,7 +50,11 @@ class ConnectionState {
   final bool needsPairing;
   final FolderChangeNotice? lastFolderNotice;
 
-  bool get isConnected => phase == ConnectionPhase.connected && info != null;
+  bool get isConnected =>
+      phase == ConnectionPhase.connected &&
+      info != null &&
+      client != null &&
+      computer != null;
   bool get hasComputer => computer != null;
 
   ConnectionState copyWith({
