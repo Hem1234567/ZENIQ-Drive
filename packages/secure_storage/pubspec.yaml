@@ -1,0 +1,13 @@
+name: zeniq_secure_storage
+description: Platform-backed secure credential storage for ZENIQ Drive.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ">=3.10.0 <4.0.0"
+  flutter: ">=3.19.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_secure_storage: 11.2.0

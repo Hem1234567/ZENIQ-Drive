@@ -1,0 +1,45 @@
+name: zeniq_drive_windows
+description: "ZENIQ Drive for Windows. Share folders with your Android devices."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.13.7
+
+dependencies:
+  flutter:
+    sdk: flutter
+  crypto: 3.0.8
+  file_picker: 13.6.3
+  flutter_riverpod: 3.5.0
+  path: 1.9.1
+  path_provider: 2.1.7
+  qr_flutter: 4.1.0
+  tray_manager: 0.5.3
+  window_manager: 0.5.2
+  zeniq_authentication:
+    path: ../../packages/authentication
+  zeniq_device_discovery:
+    path: ../../packages/device_discovery
+  zeniq_file_management:
+    path: ../../packages/file_management
+  zeniq_file_transfer:
+    path: ../../packages/file_transfer
+  zeniq_local_store:
+    path: ../../packages/local_store
+  zeniq_network_core:
+    path: ../../packages/network_core
+  zeniq_shared_core:
+    path: ../../packages/shared_core
+  zeniq_shared_ui:
+    path: ../../packages/shared_ui
+
+dev_dependencies:
+  flutter_lints: 6.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/tray_icon.ico

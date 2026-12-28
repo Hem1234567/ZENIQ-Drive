@@ -1,0 +1,28 @@
+name: zeniq_tests
+description: Unit, integration, security and performance tests for ZENIQ Drive.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ">=3.10.0 <4.0.0"
+
+dependencies:
+  crypto: 3.0.8
+  zeniq_authentication:
+    path: ../packages/authentication
+  zeniq_device_discovery:
+    path: ../packages/device_discovery
+  zeniq_file_management:
+    path: ../packages/file_management
+  zeniq_file_transfer:
+    path: ../packages/file_transfer
+  zeniq_local_store:
+    path: ../packages/local_store
+  zeniq_network_core:
+    path: ../packages/network_core
+  zeniq_shared_core:
+    path: ../packages/shared_core
+
+dev_dependencies:
+  test: ^1.25.8
+  lints: ^5.0.0

@@ -1,0 +1,156 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  FLUTTER_VERSION: '3.47.9'
+
+jobs:
+  build-android:
+    name: Android release build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Configure release signing from secrets
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        working-directory: apps/android/android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > app/release-keystore.jks
+          cat > key.properties <<EOF
+          storeFile=release-keystore.jks
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          keyPassword=$ANDROID_KEY_PASSWORD
+          EOF
+      - name: Get dependencies
+        working-directory: apps/android
+        run: flutter pub get
+      - name: Build APK and AAB
+        working-directory: apps/android
+        run: |
+          flutter build apk --release
+          flutter build appbundle --release
+      - name: Prepare artifacts
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp apps/android/build/app/outputs/flutter-apk/app-release.apk dist/ZENIQ-Drive-Android.apk
+          cp apps/android/build/app/outputs/bundle/release/app-release.aab dist/ZENIQ-Drive-Android.aab
+          if [ -f apps/android/android/key.properties ]; then
+            echo "signed" > dist/android-signing.txt
+          else
+            echo "unsigned-development" > dist/android-signing.txt
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-android
+          path: dist/*
+          if-no-files-found: error
+
+  build-windows:
+    name: Windows release build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Get dependencies
+        working-directory: apps/windows
+        run: flutter pub get
+      - name: Build Windows release
+        working-directory: apps/windows
+        run: flutter build windows --release
+      - name: Package portable zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Compress-Archive -Path "apps/windows/build/windows/x64/runner/Release/*" -DestinationPath "dist/ZENIQ-Drive-Windows-Portable.zip" -Force
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          & $iscc "installers/windows/zeniq_drive.iss"
+          Copy-Item "installers/windows/output/ZENIQ-Drive-Windows-Setup.exe" "dist/ZENIQ-Drive-Windows-Setup.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub release
+    needs: [build-android, build-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Collect files
+        shell: bash
+        run: |
+          mkdir -p release
+          cp artifacts/release-android/ZENIQ-Drive-Android.apk release/
+          cp artifacts/release-android/ZENIQ-Drive-Android.aab release/
+          cp artifacts/release-android/android-signing.txt release/
+          cp artifacts/release-windows/ZENIQ-Drive-Windows-Setup.exe release/
+          cp artifacts/release-windows/ZENIQ-Drive-Windows-Portable.zip release/
+          git archive --format=zip --prefix=ZENIQ-Drive-Source/ -o release/ZENIQ-Drive-Source.zip HEAD
+          cd release
+          rm -f SHA256SUMS.txt
+          find . -maxdepth 1 -type f ! -name SHA256SUMS.txt -printf '%f\n' | sort | xargs sha256sum > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Note about development artifacts
+        shell: bash
+        run: |
+          if grep -q "unsigned-development" release/android-signing.txt; then
+            echo "::warning::Android artifacts are signed with the debug key and are development artifacts."
+          fi
+          if [ ! -f release/android-signing.txt ]; then
+            echo "Warning: release manifest missing." > release/RELEASE-NOTES.txt
+          fi
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release/*
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          body: |
+            ZENIQ Drive release ${{ github.ref_name }}.
+
+            Files:
+            - ZENIQ-Drive-Windows-Setup.exe: Windows installer (unsigned, development artifact unless signed on the build machine).
+            - ZENIQ-Drive-Windows-Portable.zip: Windows portable build.
+            - ZENIQ-Drive-Android.apk: Android APK. If android-signing.txt says unsigned-development, it uses the debug key and is a development artifact.
+            - ZENIQ-Drive-Android.aab: Android App Bundle for the Play Console.
+            - ZENIQ-Drive-Source.zip: source code of this tag.
+            - SHA256SUMS.txt: checksums of all files above.
+
+            Verify the files with: sha256sum -c SHA256SUMS.txt

@@ -1,0 +1,29 @@
+name: zeniq_network_core
+description: TLS identity, embedded HTTPS/WebSocket API server and pinned client for ZENIQ Drive.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ">=3.10.0 <4.0.0"
+
+dependencies:
+  basic_utils: 5.8.2
+  crypto: 3.0.8
+  path: 1.9.1
+  pointycastle: 4.0.0
+  shelf: 1.4.3
+  shelf_router: 1.1.5
+  shelf_web_socket: 3.0.0
+  web_socket_channel: 3.0.3
+  zeniq_authentication:
+    path: ../authentication
+  zeniq_file_management:
+    path: ../file_management
+  zeniq_file_transfer:
+    path: ../file_transfer
+  zeniq_shared_core:
+    path: ../shared_core
+
+dev_dependencies:
+  test: ^1.25.8
+  lints: ^5.0.0

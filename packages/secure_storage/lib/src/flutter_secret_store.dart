@@ -1,0 +1,28 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import 'secret_store.dart';
+
+/// Stores secrets with the platform keystore.
+///
+/// On Android this is EncryptedSharedPreferences backed by the Android
+/// Keystore. On Windows it uses the Windows Data Protection API (DPAPI)
+/// through the flutter_secure_storage plugin.
+class FlutterSecretStore implements SecretStore {
+  FlutterSecretStore({FlutterSecureStorage? storage})
+    : _storage = storage ?? const FlutterSecureStorage();
+
+  final FlutterSecureStorage _storage;
+
+  @override
+  Future<String?> read(String key) => _storage.read(key: key);
+
+  @override
+  Future<void> write(String key, String value) =>
+      _storage.write(key: key, value: value);
+
+  @override
+  Future<void> delete(String key) => _storage.delete(key: key);
+
+  @override
+  Future<void> deleteAll() => _storage.deleteAll();
+}

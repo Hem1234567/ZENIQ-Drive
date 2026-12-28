@@ -1,0 +1,18 @@
+name: zeniq_local_store
+description: SQLite storage for configuration, devices, activity logs, transfers and the file index.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ">=3.10.0 <4.0.0"
+
+dependencies:
+  sqlite3: 3.9.4
+  zeniq_authentication:
+    path: ../authentication
+  zeniq_shared_core:
+    path: ../shared_core
+
+dev_dependencies:
+  test: ^1.25.8
+  lints: ^5.0.0

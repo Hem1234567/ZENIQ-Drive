@@ -1,0 +1,16 @@
+name: zeniq_authentication
+description: Pairing, device tokens, permissions and rate limiting for ZENIQ Drive.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ">=3.10.0 <4.0.0"
+
+dependencies:
+  crypto: 3.0.8
+  zeniq_shared_core:
+    path: ../shared_core
+
+dev_dependencies:
+  test: ^1.25.8
+  lints: ^5.0.0

@@ -1,0 +1,47 @@
+# OS and editors
+Thumbs.db
+Desktop.ini
+.DS_Store
+.idea/
+.vscode/
+*.iml
+*.swp
+
+# Dart and Flutter
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+build/
+coverage/
+*.g.dart
+*.freezed.dart
+.flutter-plugins
+.flutter-plugins-dependencies
+.metadata
+local.properties
+
+# Android signing keys. Never commit these.
+apps/android/android/key.properties
+apps/android/android/*.jks
+apps/android/android/*.keystore
+*.jks
+*.keystore
+*.p12
+
+# Windows installer secrets and output
+installers/windows/output/
+*.key
+*.pem
+apps/windows/release/
+
+# Local build outputs and distribution files
+dist/
+ephemeral/
+*.apk
+*.aab
+*.exe
+
+# Local tool files
+.freebuff/
+*.log
