@@ -29,7 +29,6 @@ Future<void> startQrPairing(BuildContext context, WidgetRef ref) async {
   final services = ref.read(appServicesProvider);
   await runPairing(
     context,
-    ref,
     hint: payload.serverName,
     action: () => ref
         .read(connectionProvider.notifier)
@@ -43,39 +42,28 @@ Future<void> startQrPairing(BuildContext context, WidgetRef ref) async {
 
 /// Shows the waiting dialog while a pairing request is pending.
 Future<void> runPairing(
-  BuildContext context,
-  WidgetRef ref, {
+  BuildContext context, {
   required String hint,
   required Future<String?> Function() action,
 }) async {
-  final rootNavigator = Navigator.of(context, rootNavigator: true);
-  final closed = Completer<void>();
-  final resultFuture = action();
-  unawaited(
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => _PairingDialog(
-        hint: hint,
-        onClosed: () {
-          if (!closed.isCompleted) closed.complete();
-        },
-      ),
-    ).whenComplete(() {
-      if (!closed.isCompleted) closed.complete();
-    }),
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final waiting = DialogRoute<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => _PairingDialog(hint: hint),
   );
-  final result = await resultFuture;
-  await closed.future.timeout(
-    const Duration(milliseconds: 1500),
-    onTimeout: () {
-      if (rootNavigator.canPop()) rootNavigator.pop();
-    },
-  );
-  await Future<void>.delayed(const Duration(milliseconds: 80));
-  if (!context.mounted) return;
-  if (result != null) {
-    await showPairingError(context, result);
+  unawaited(navigator.push(waiting));
+  final String? result;
+  try {
+    result = await action();
+  } finally {
+    // Back is blocked while waiting. Only remove this request's dialog.
+    if (waiting.isActive) navigator.removeRoute(waiting);
+  }
+  // AppGate may have replaced the initiating screen during pairing.
+  final overlay = navigator.mounted ? navigator.overlay : null;
+  if (result != null && overlay != null && overlay.mounted) {
+    await showPairingError(overlay.context, result);
   }
 }
 
@@ -112,31 +100,12 @@ Future<void> showPairingError(BuildContext context, String message) {
 }
 
 class _PairingDialog extends ConsumerWidget {
-  const _PairingDialog({required this.hint, required this.onClosed});
+  const _PairingDialog({required this.hint});
 
   final String hint;
-  final VoidCallback onClosed;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final pairing = ref.watch(connectionProvider.select((s) => s.pairing));
-    ref.listen<bool>(connectionProvider.select((s) => s.pairing), (
-      previous,
-      next,
-    ) {
-      if (!next) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          onClosed();
-          if (context.mounted) Navigator.of(context).maybePop();
-        });
-      }
-    });
-    if (!pairing) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        onClosed();
-        if (context.mounted) Navigator.of(context).maybePop();
-      });
-    }
     final scheme = Theme.of(context).colorScheme;
     return PopScope(
       canPop: false,
@@ -429,7 +398,6 @@ Future<void> showManualConnection(
   final services = ref.read(appServicesProvider);
   await runPairing(
     context,
-    ref,
     hint: request.probe.name,
     action: () => ref
         .read(connectionProvider.notifier)
