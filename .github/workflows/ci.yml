@@ -25,6 +25,13 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+      - name: Get dependencies
+        run: |
+          for d in packages/*/ apps/android apps/windows; do
+            echo "== $d"
+            (cd "$d" && flutter pub get)
+          done
+          (cd tests && dart pub get)
       - name: Check Dart formatting
         run: >-
           dart format --output=none --set-exit-if-changed
