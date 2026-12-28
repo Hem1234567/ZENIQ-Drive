@@ -116,6 +116,8 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+      - name: Install and verify Android NDK
+        run: bash scripts/ensure-android-ndk.sh
       - name: Configure release signing from secrets
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' }}
         working-directory: apps/android/android
