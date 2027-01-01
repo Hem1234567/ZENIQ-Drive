@@ -351,8 +351,8 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
         showSnack(
           context,
           files.length == 1
-              ? 'Download started: ${files.first.name}'
-              : '${files.length} downloads started. Follow them in Downloads.',
+              ? 'Download started: ${files.first.name}. It is saved in Downloads/ZENIQ Drive.'
+              : '${files.length} downloads started. Files are saved in Downloads/ZENIQ Drive.',
         );
       }
     } on ZeniqException catch (e) {

@@ -157,6 +157,7 @@ class DownloadTask {
     this.etag,
     this.serverModified,
     this.completedAt,
+    this.savedPath,
   });
 
   final String id;
@@ -176,6 +177,9 @@ class DownloadTask {
   String? etag;
   DateTime? serverModified;
   DateTime? completedAt;
+
+  /// Visible phone path in Downloads/ZENIQ Drive after the file is exported.
+  String? savedPath;
 
   String get partPath => '$localPath.part';
 
@@ -210,6 +214,7 @@ class DownloadTask {
     'etag': etag,
     'serverModified': serverModified?.toUtc().toIso8601String(),
     'completedAt': completedAt?.toUtc().toIso8601String(),
+    'savedPath': savedPath,
   };
 
   factory DownloadTask.fromJson(Map<String, dynamic> json) {
@@ -242,6 +247,7 @@ class DownloadTask {
         (json['serverModified'] as String?) ?? '',
       ),
       completedAt: DateTime.tryParse((json['completedAt'] as String?) ?? ''),
+      savedPath: json['savedPath'] as String?,
     );
   }
 }

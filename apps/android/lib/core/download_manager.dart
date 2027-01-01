@@ -11,6 +11,7 @@ import 'package:zeniq_shared_core/shared_core.dart';
 
 import 'app_services.dart';
 import 'models.dart';
+import 'phone_storage.dart';
 
 /// Downloads files with pause, resume, retry, integrity checks and offline
 /// copies. Completed downloads are kept in app storage and can be opened
@@ -328,6 +329,24 @@ class DownloadManager extends ChangeNotifier {
     await _persist();
   }
 
+  /// Copies a completed download to the phone's public Downloads folder.
+  /// Returns the visible path, or null when saving failed.
+  Future<String?> saveToPhone(String id) async {
+    final task = _find(id);
+    if (task == null || task.status != DownloadStatus.completed) return null;
+    if (!File(task.localPath).existsSync()) return null;
+    final saved = await PhoneStorage.saveToDownloads(
+      task.localPath,
+      task.name,
+    );
+    if (saved != null) {
+      task.savedPath = saved;
+      _notify();
+      await _persist();
+    }
+    return saved;
+  }
+
   Future<void> setOffline(String id, bool value) async {
     final task = _find(id);
     if (task == null || task.status != DownloadStatus.completed) return;
@@ -529,6 +548,18 @@ class DownloadManager extends ChangeNotifier {
       task.error = null;
       _notify();
       await _persist();
+      // Make the finished file visible in the phone's Downloads folder.
+      if (task.savedPath == null) {
+        final saved = await PhoneStorage.saveToDownloads(
+          task.localPath,
+          task.name,
+        );
+        if (saved != null) {
+          task.savedPath = saved;
+          _notify();
+          await _persist();
+        }
+      }
     } on ZeniqException catch (e) {
       if (control.abort) {
         if (control.cancelled) {

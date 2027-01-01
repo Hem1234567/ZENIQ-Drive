@@ -381,7 +381,12 @@ class _PreviewScreenState extends ConsumerState<PreviewScreen> {
     }
     try {
       await services.downloads.start(computer, widget.entry, client: client);
-      if (mounted) showSnack(context, 'Download started: ${widget.entry.name}');
+      if (mounted) {
+        showSnack(
+          context,
+          'Download started: ${widget.entry.name}. It is saved in Downloads/ZENIQ Drive.',
+        );
+      }
     } on ZeniqException catch (e) {
       if (mounted) showSnack(context, e.message, error: true);
     }

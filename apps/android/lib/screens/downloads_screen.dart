@@ -234,7 +234,8 @@ class _DownloadCard extends StatelessWidget {
       case DownloadStatus.completed:
         statusLine =
             '${formatBytes(task.totalBytes)} · saved ${formatRelativeTime(task.completedAt)}'
-            '${task.sha256 != null ? ' · verified' : ''}';
+            '${task.sha256 != null ? ' · verified' : ''}'
+            '${task.savedPath != null ? '\nIn phone: ${task.savedPath}' : ''}';
         statusColor = ZeniqColors.online;
       case DownloadStatus.cancelled:
         statusLine = 'Cancelled';
@@ -354,6 +355,24 @@ class _DownloadCard extends StatelessWidget {
                   ),
                 ],
                 if (task.status == DownloadStatus.completed) ...[
+                  if (exists)
+                    _ActionChip(
+                      icon: Icons.save_alt_rounded,
+                      label: task.savedPath == null
+                          ? 'Save to phone'
+                          : 'Save again',
+                      onTap: () async {
+                        final saved = await downloads.saveToPhone(task.id);
+                        if (!context.mounted) return;
+                        showSnack(
+                          context,
+                          saved == null
+                              ? 'The file could not be saved to Downloads.'
+                              : 'Saved in $saved',
+                          error: saved == null,
+                        );
+                      },
+                    ),
                   if (exists)
                     _ActionChip(
                       icon: Icons.visibility_outlined,

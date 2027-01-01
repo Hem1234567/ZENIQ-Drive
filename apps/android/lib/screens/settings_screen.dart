@@ -125,7 +125,7 @@ class SettingsScreen extends ConsumerWidget {
                           const SizedBox(height: 2),
                           Text(
                             settings.downloadLocation == 'app'
-                                ? 'App storage (private)'
+                                ? 'App storage (private). Finished files are also copied to phone Downloads/ZENIQ Drive.'
                                 : '${settings.downloadLocation}/ZENIQ Drive',
                             style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(color: scheme.onSurfaceVariant),
