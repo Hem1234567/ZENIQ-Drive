@@ -335,10 +335,7 @@ class DownloadManager extends ChangeNotifier {
     final task = _find(id);
     if (task == null || task.status != DownloadStatus.completed) return null;
     if (!File(task.localPath).existsSync()) return null;
-    final saved = await PhoneStorage.saveToDownloads(
-      task.localPath,
-      task.name,
-    );
+    final saved = await PhoneStorage.saveToDownloads(task.localPath, task.name);
     if (saved != null) {
       task.savedPath = saved;
       _notify();

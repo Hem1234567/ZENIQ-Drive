@@ -11,10 +11,7 @@ class PhoneStorage {
   /// Saves [sourcePath] as [name] in Downloads/ZENIQ Drive.
   ///
   /// Returns the visible path on the phone, or null when saving failed.
-  static Future<String?> saveToDownloads(
-    String sourcePath,
-    String name,
-  ) async {
+  static Future<String?> saveToDownloads(String sourcePath, String name) async {
     if (!File(sourcePath).existsSync()) return null;
     final pattern = RegExp(r'[\\/:*?"<>|]');
     final safeName = p.basename(name).replaceAll(pattern, '_');
